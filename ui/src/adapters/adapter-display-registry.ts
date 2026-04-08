@@ -74,6 +74,11 @@ const adapterDisplayMap: Record<string, AdapterDisplayInfo> = {
     description: "Local multi-provider agent",
     icon: OpenCodeLogoIcon,
   },
+  ollama_local: {
+    label: "Ollama",
+    description: "Local Ollama HTTP agent",
+    icon: Cpu,
+  },
   hermes_local: {
     label: "Hermes Agent",
     description: "Local Hermes CLI agent",
