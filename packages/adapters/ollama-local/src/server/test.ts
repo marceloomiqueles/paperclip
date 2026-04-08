@@ -53,6 +53,20 @@ function modelListFromTags(payload: unknown): string[] {
     .filter(Boolean);
 }
 
+function resolveModelName(
+  configuredModel: string,
+  installedModels: string[],
+): { resolved: string | null; mode: "exact" | "base_match" | "missing" } {
+  if (installedModels.includes(configuredModel)) {
+    return { resolved: configuredModel, mode: "exact" };
+  }
+  const prefixMatches = installedModels.filter((name) => name.startsWith(`${configuredModel}:`));
+  if (prefixMatches.length > 0) {
+    return { resolved: prefixMatches[0], mode: "base_match" };
+  }
+  return { resolved: null, mode: "missing" };
+}
+
 export async function testEnvironment(
   ctx: AdapterEnvironmentTestContext,
 ): Promise<AdapterEnvironmentTestResult> {
@@ -152,12 +166,20 @@ export async function testEnvironment(
     });
   }
 
-  if (!discoveredModels.includes(model)) {
+  const resolvedModel = resolveModelName(model, discoveredModels);
+  if (resolvedModel.mode === "missing") {
     checks.push({
       code: "ollama_model_not_found",
       level: "error",
       message: `Configured model not found in Ollama: ${model}`,
       hint: `Run \`ollama list\` and update adapterConfig.model to an installed model name.`,
+    });
+  } else if (resolvedModel.mode === "base_match") {
+    checks.push({
+      code: "ollama_model_base_match",
+      level: "warn",
+      message: `Configured model "${model}" matched installed tag "${resolvedModel.resolved}".`,
+      hint: `Set adapterConfig.model to "${resolvedModel.resolved}" to avoid ambiguity.`,
     });
   } else {
     checks.push({
@@ -186,7 +208,7 @@ export async function testEnvironment(
           "content-type": "application/json",
         },
         body: JSON.stringify({
-          model,
+          model: resolvedModel.resolved ?? model,
           stream: false,
           messages: [{ role: "user", content: "Reply with exactly: hello" }],
         }),

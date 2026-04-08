@@ -29,9 +29,15 @@ async function fetchJsonWithTimeout(
   timeoutSec: number,
 ): Promise<{ status: number; ok: boolean; json: unknown }> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutSec * 1000);
+  const shouldTimeout = Number.isFinite(timeoutSec) && timeoutSec > 0;
+  const timeout = shouldTimeout
+    ? setTimeout(() => controller.abort(), timeoutSec * 1000)
+    : null;
   try {
-    const response = await fetch(url, { ...init, signal: controller.signal });
+    const response = await fetch(url, {
+      ...init,
+      ...(shouldTimeout ? { signal: controller.signal } : {}),
+    });
     let json: unknown = {};
     try {
       json = await response.json();
@@ -44,8 +50,33 @@ async function fetchJsonWithTimeout(
       json,
     };
   } finally {
-    clearTimeout(timeout);
+    if (timeout) clearTimeout(timeout);
   }
+}
+
+function modelListFromTags(payload: unknown): string[] {
+  const rec = parseObject(payload);
+  const models = Array.isArray(rec.models) ? rec.models : [];
+  return models
+    .map((entry) => {
+      const item = parseObject(entry);
+      return asString(item.name, "").trim();
+    })
+    .filter(Boolean);
+}
+
+function resolveModelName(
+  configuredModel: string,
+  installedModels: string[],
+): { resolved: string; mode: "exact" | "base_match" | "fallback" } {
+  if (installedModels.includes(configuredModel)) {
+    return { resolved: configuredModel, mode: "exact" };
+  }
+  const prefixMatches = installedModels.filter((name) => name.startsWith(`${configuredModel}:`));
+  if (prefixMatches.length > 0) {
+    return { resolved: prefixMatches[0], mode: "base_match" };
+  }
+  return { resolved: configuredModel, mode: "fallback" };
 }
 
 function parseModelProvider(model: string | null): string | null {
@@ -71,11 +102,13 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
 
   const baseUrl = sanitizeBaseUrl(asString(config.baseUrl, DEFAULT_OLLAMA_LOCAL_BASE_URL));
   const model = asString(config.model, DEFAULT_OLLAMA_LOCAL_MODEL).trim() || DEFAULT_OLLAMA_LOCAL_MODEL;
-  const timeoutSec = Math.max(1, asNumber(config.timeoutSec, 120));
+  // Follow Paperclip convention: timeoutSec=0 means "no timeout".
+  const timeoutSec = asNumber(config.timeoutSec, 120);
   const numCtx = asNumber(config.numCtx, 0);
   const temperature = asNumber(config.temperature, Number.NaN);
   const keepAlive = asString(config.keepAlive, "").trim();
   const configuredStream = asBoolean(config.stream, false);
+  let effectiveModel = model;
 
   const promptTemplate = asString(
     config.promptTemplate,
@@ -141,7 +174,7 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
   if (Number.isFinite(temperature)) options.temperature = temperature;
 
   const body: Record<string, unknown> = {
-    model,
+    model: effectiveModel,
     stream: false,
     messages: [
       ...(systemPrompt
@@ -161,28 +194,52 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
     ...(keepAlive ? { keep_alive: keepAlive } : {}),
   };
 
-  if (onMeta) {
-    await onMeta({
-      adapterType: "ollama_local",
-      command: `${baseUrl}/api/chat`,
-      cwd,
-      commandArgs: ["POST", "/api/chat"],
-      commandNotes: configuredStream
-        ? ["stream=true requested, but MVP forces stream=false for non-streaming execution."]
-        : [],
-      prompt: userPrompt,
-      promptMetrics: {
-        promptChars: userPrompt.length,
-        systemPromptChars: systemPrompt.length,
-        instructionsChars: instructionsPrefix.length,
-        bootstrapPromptChars: renderedBootstrapPrompt.length,
-        wakePromptChars: wakePrompt.length,
-      },
-      context,
-    });
-  }
-
   try {
+    try {
+      const tags = await fetchJsonWithTimeout(
+        `${baseUrl}/api/tags`,
+        {
+          method: "GET",
+          headers: { accept: "application/json" },
+        },
+        timeoutSec > 0 ? Math.max(5, Math.min(timeoutSec, 20)) : 20,
+      );
+      if (tags.ok) {
+        const installedModels = modelListFromTags(tags.json);
+        const resolved = resolveModelName(model, installedModels);
+        effectiveModel = resolved.resolved;
+        body.model = effectiveModel;
+      }
+    } catch {
+      // Best effort only. If tags discovery fails, execute with configured model.
+    }
+
+    if (onMeta) {
+      const commandNotes: string[] = [];
+      if (configuredStream) {
+        commandNotes.push("stream=true requested, but MVP forces stream=false for non-streaming execution.");
+      }
+      if (effectiveModel !== model) {
+        commandNotes.push(`Resolved model "${model}" to installed tag "${effectiveModel}".`);
+      }
+      await onMeta({
+        adapterType: "ollama_local",
+        command: `${baseUrl}/api/chat`,
+        cwd,
+        commandArgs: ["POST", "/api/chat"],
+        commandNotes,
+        prompt: userPrompt,
+        promptMetrics: {
+          promptChars: userPrompt.length,
+          systemPromptChars: systemPrompt.length,
+          instructionsChars: instructionsPrefix.length,
+          bootstrapPromptChars: renderedBootstrapPrompt.length,
+          wakePromptChars: wakePrompt.length,
+        },
+        context,
+      });
+    }
+
     const response = await fetchJsonWithTimeout(
       `${baseUrl}/api/chat`,
       {
@@ -229,7 +286,7 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
       };
     }
 
-    const modelId = parsed.model ?? model;
+    const modelId = parsed.model ?? effectiveModel;
     return {
       exitCode: 0,
       signal: null,
