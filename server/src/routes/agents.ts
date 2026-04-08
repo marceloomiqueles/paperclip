@@ -64,7 +64,13 @@ import {
 } from "@paperclipai/adapter-codex-local";
 import { DEFAULT_CURSOR_LOCAL_MODEL } from "@paperclipai/adapter-cursor-local";
 import { DEFAULT_GEMINI_LOCAL_MODEL } from "@paperclipai/adapter-gemini-local";
-import { DEFAULT_OLLAMA_LOCAL_MODEL } from "@paperclipai/adapter-ollama-local";
+import {
+  DEFAULT_OLLAMA_LOCAL_BASE_URL,
+  DEFAULT_OLLAMA_LOCAL_MODEL,
+  DEFAULT_OLLAMA_LOCAL_NUM_CTX,
+  DEFAULT_OLLAMA_LOCAL_TEMPERATURE,
+  DEFAULT_OLLAMA_LOCAL_TIMEOUT_SEC,
+} from "@paperclipai/adapter-ollama-local";
 import { ensureOpenCodeModelConfiguredAndAvailable } from "@paperclipai/adapter-opencode-local/server";
 import {
   loadDefaultAgentInstructionsBundle,
@@ -495,6 +501,20 @@ export function agentRoutes(db: Db) {
     }
     if (adapterType === "ollama_local" && !asNonEmptyString(next.model)) {
       next.model = DEFAULT_OLLAMA_LOCAL_MODEL;
+    }
+    if (adapterType === "ollama_local") {
+      if (!asNonEmptyString(next.baseUrl)) {
+        next.baseUrl = DEFAULT_OLLAMA_LOCAL_BASE_URL;
+      }
+      if (typeof next.numCtx !== "number" || !Number.isFinite(next.numCtx)) {
+        next.numCtx = DEFAULT_OLLAMA_LOCAL_NUM_CTX;
+      }
+      if (typeof next.temperature !== "number" || !Number.isFinite(next.temperature)) {
+        next.temperature = DEFAULT_OLLAMA_LOCAL_TEMPERATURE;
+      }
+      if (typeof next.timeoutSec !== "number" || !Number.isFinite(next.timeoutSec)) {
+        next.timeoutSec = DEFAULT_OLLAMA_LOCAL_TIMEOUT_SEC;
+      }
       return ensureGatewayDeviceKey(adapterType, next);
     }
     // OpenCode requires explicit model selection — no default

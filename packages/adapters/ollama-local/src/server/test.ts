@@ -4,7 +4,11 @@ import type {
   AdapterEnvironmentTestResult,
 } from "@paperclipai/adapter-utils";
 import { asNumber, asString, parseObject } from "@paperclipai/adapter-utils/server-utils";
-import { DEFAULT_OLLAMA_LOCAL_BASE_URL, DEFAULT_OLLAMA_LOCAL_MODEL } from "../index.js";
+import {
+  DEFAULT_OLLAMA_LOCAL_BASE_URL,
+  DEFAULT_OLLAMA_LOCAL_MODEL,
+  DEFAULT_OLLAMA_LOCAL_TIMEOUT_SEC,
+} from "../index.js";
 import { normalizeOllamaError, parseOllamaChatResponse } from "./parse.js";
 
 function summarizeStatus(checks: AdapterEnvironmentCheck[]): AdapterEnvironmentTestResult["status"] {
@@ -89,7 +93,7 @@ export async function testEnvironment(
   const baseUrlRaw = asString(config.baseUrl, DEFAULT_OLLAMA_LOCAL_BASE_URL);
   const baseUrl = sanitizeBaseUrl(baseUrlRaw.trim());
   const model = asString(config.model, DEFAULT_OLLAMA_LOCAL_MODEL).trim() || DEFAULT_OLLAMA_LOCAL_MODEL;
-  const configuredTimeoutSec = asNumber(config.timeoutSec, 30);
+  const configuredTimeoutSec = asNumber(config.timeoutSec, DEFAULT_OLLAMA_LOCAL_TIMEOUT_SEC);
   const timeoutSec = configuredTimeoutSec > 0 ? Math.max(5, configuredTimeoutSec) : 30;
 
   let parsedBaseUrl: URL | null = null;

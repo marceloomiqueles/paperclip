@@ -2,10 +2,15 @@ export const type = "ollama_local";
 export const label = "Ollama (local)";
 
 export const DEFAULT_OLLAMA_LOCAL_BASE_URL = "http://127.0.0.1:11434";
-export const DEFAULT_OLLAMA_LOCAL_MODEL = "llama3.2";
+export const DEFAULT_OLLAMA_LOCAL_MODEL = "qwen3:8b";
+export const DEFAULT_OLLAMA_LOCAL_NUM_CTX = 8192;
+export const DEFAULT_OLLAMA_LOCAL_TEMPERATURE = 0.2;
+export const DEFAULT_OLLAMA_LOCAL_TIMEOUT_SEC = 300;
 
 export const models: Array<{ id: string; label: string }> = [
   { id: DEFAULT_OLLAMA_LOCAL_MODEL, label: DEFAULT_OLLAMA_LOCAL_MODEL },
+  { id: "llama3.2:3b", label: "llama3.2:3b" },
+  { id: "qwen3:8b", label: "qwen3:8b" },
   { id: "qwen2.5-coder:7b", label: "qwen2.5-coder:7b" },
   { id: "deepseek-r1:8b", label: "deepseek-r1:8b" },
 ];
@@ -20,10 +25,10 @@ Use when:
 
 Core fields:
 - baseUrl (string, optional): Ollama HTTP base URL. Default: http://127.0.0.1:11434
-- model (string, optional): Ollama model name/tag. Default: llama3.2
+- model (string, optional): Ollama model name/tag. Default: qwen3:8b
 - numCtx (number, optional): context window passed as options.num_ctx
 - temperature (number, optional): temperature passed as options.temperature
-- timeoutSec (number, optional): request timeout in seconds (default: 120)
+- timeoutSec (number, optional): request timeout in seconds (default: 300)
 - promptTemplate (string, optional): run prompt template
 - bootstrapPromptTemplate (string, optional): prepended setup prompt
 - instructionsFilePath (string, optional): markdown instructions file prepended to prompt

@@ -599,7 +599,11 @@ const ADAPTER_DEFAULT_RULES_BY_TYPE: Record<string, Array<{ path: string[]; valu
     { path: ["graceSec"], value: 15 },
   ],
   ollama_local: [
-    { path: ["timeoutSec"], value: 120 },
+    { path: ["model"], value: "qwen3:8b" },
+    { path: ["baseUrl"], value: "http://127.0.0.1:11434" },
+    { path: ["numCtx"], value: 8192 },
+    { path: ["temperature"], value: 0.2 },
+    { path: ["timeoutSec"], value: 300 },
   ],
   opencode_local: [
     { path: ["timeoutSec"], value: 0 },

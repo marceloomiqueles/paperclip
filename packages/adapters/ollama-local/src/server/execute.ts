@@ -16,7 +16,11 @@ import {
   renderTemplate,
   stringifyPaperclipWakePayload,
 } from "@paperclipai/adapter-utils/server-utils";
-import { DEFAULT_OLLAMA_LOCAL_BASE_URL, DEFAULT_OLLAMA_LOCAL_MODEL } from "../index.js";
+import {
+  DEFAULT_OLLAMA_LOCAL_BASE_URL,
+  DEFAULT_OLLAMA_LOCAL_MODEL,
+  DEFAULT_OLLAMA_LOCAL_TIMEOUT_SEC,
+} from "../index.js";
 import { normalizeOllamaError, parseOllamaChatResponse } from "./parse.js";
 
 function sanitizeBaseUrl(raw: string): string {
@@ -103,7 +107,7 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
   const baseUrl = sanitizeBaseUrl(asString(config.baseUrl, DEFAULT_OLLAMA_LOCAL_BASE_URL));
   const model = asString(config.model, DEFAULT_OLLAMA_LOCAL_MODEL).trim() || DEFAULT_OLLAMA_LOCAL_MODEL;
   // Follow Paperclip convention: timeoutSec=0 means "no timeout".
-  const timeoutSec = asNumber(config.timeoutSec, 120);
+  const timeoutSec = asNumber(config.timeoutSec, DEFAULT_OLLAMA_LOCAL_TIMEOUT_SEC);
   const numCtx = asNumber(config.numCtx, 0);
   const temperature = asNumber(config.temperature, Number.NaN);
   const keepAlive = asString(config.keepAlive, "").trim();

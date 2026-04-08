@@ -1,6 +1,11 @@
 import type { AdapterConfigSchema } from "@paperclipai/adapter-utils";
 import { asString, parseObject } from "@paperclipai/adapter-utils/server-utils";
-import { DEFAULT_OLLAMA_LOCAL_BASE_URL, models } from "../index.js";
+import {
+  DEFAULT_OLLAMA_LOCAL_BASE_URL,
+  DEFAULT_OLLAMA_LOCAL_NUM_CTX,
+  DEFAULT_OLLAMA_LOCAL_TEMPERATURE,
+  models,
+} from "../index.js";
 
 function sanitizeBaseUrl(raw: string): string {
   return raw.replace(/\/+$/, "");
@@ -28,7 +33,13 @@ export async function listOllamaModels(): Promise<Array<{ id: string; label: str
       })
       .filter((entry): entry is { id: string; label: string } => entry !== null);
 
-    return discovered.length > 0 ? discovered : models;
+    if (discovered.length === 0) return models;
+    const merged = new Map<string, { id: string; label: string }>();
+    for (const entry of discovered) merged.set(entry.id, entry);
+    for (const entry of models) {
+      if (!merged.has(entry.id)) merged.set(entry.id, entry);
+    }
+    return Array.from(merged.values());
   } catch {
     return models;
   }
@@ -55,19 +66,15 @@ export function getConfigSchema(): AdapterConfigSchema {
         key: "numCtx",
         label: "Context window (numCtx)",
         type: "number",
+        default: DEFAULT_OLLAMA_LOCAL_NUM_CTX,
         hint: "Sent as options.num_ctx.",
       },
       {
         key: "temperature",
         label: "Temperature",
         type: "number",
+        default: DEFAULT_OLLAMA_LOCAL_TEMPERATURE,
         hint: "Sent as options.temperature.",
-      },
-      {
-        key: "timeoutSec",
-        label: "Timeout (sec)",
-        type: "number",
-        default: 120,
       },
       {
         key: "keepAlive",

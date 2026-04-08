@@ -1,5 +1,11 @@
 import type { CreateConfigValues } from "@paperclipai/adapter-utils";
-import { DEFAULT_OLLAMA_LOCAL_BASE_URL, DEFAULT_OLLAMA_LOCAL_MODEL } from "../index.js";
+import {
+  DEFAULT_OLLAMA_LOCAL_BASE_URL,
+  DEFAULT_OLLAMA_LOCAL_MODEL,
+  DEFAULT_OLLAMA_LOCAL_NUM_CTX,
+  DEFAULT_OLLAMA_LOCAL_TEMPERATURE,
+  DEFAULT_OLLAMA_LOCAL_TIMEOUT_SEC,
+} from "../index.js";
 
 function parseEnvVars(text: string): Record<string, string> {
   const env: Record<string, string> = {};
@@ -65,14 +71,18 @@ export function buildOllamaLocalConfig(v: CreateConfigValues): Record<string, un
 
   if (typeof schemaValues.numCtx === "number" && Number.isFinite(schemaValues.numCtx)) {
     ac.numCtx = schemaValues.numCtx;
+  } else {
+    ac.numCtx = DEFAULT_OLLAMA_LOCAL_NUM_CTX;
   }
   if (typeof schemaValues.temperature === "number" && Number.isFinite(schemaValues.temperature)) {
     ac.temperature = schemaValues.temperature;
+  } else {
+    ac.temperature = DEFAULT_OLLAMA_LOCAL_TEMPERATURE;
   }
   if (typeof schemaValues.timeoutSec === "number" && Number.isFinite(schemaValues.timeoutSec)) {
     ac.timeoutSec = schemaValues.timeoutSec;
   } else {
-    ac.timeoutSec = 120;
+    ac.timeoutSec = DEFAULT_OLLAMA_LOCAL_TIMEOUT_SEC;
   }
   if (typeof schemaValues.keepAlive === "string" && schemaValues.keepAlive.trim().length > 0) {
     ac.keepAlive = schemaValues.keepAlive.trim();
