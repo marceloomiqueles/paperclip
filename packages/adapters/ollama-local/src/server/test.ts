@@ -23,9 +23,15 @@ async function fetchJsonWithTimeout(
   timeoutSec: number,
 ): Promise<{ status: number; ok: boolean; json: unknown }> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutSec * 1000);
+  const shouldTimeout = Number.isFinite(timeoutSec) && timeoutSec > 0;
+  const timeout = shouldTimeout
+    ? setTimeout(() => controller.abort(), timeoutSec * 1000)
+    : null;
   try {
-    const response = await fetch(url, { ...init, signal: controller.signal });
+    const response = await fetch(url, {
+      ...init,
+      ...(shouldTimeout ? { signal: controller.signal } : {}),
+    });
     let json: unknown = {};
     try {
       json = await response.json();
@@ -38,7 +44,7 @@ async function fetchJsonWithTimeout(
       json,
     };
   } finally {
-    clearTimeout(timeout);
+    if (timeout) clearTimeout(timeout);
   }
 }
 
@@ -56,15 +62,22 @@ function modelListFromTags(payload: unknown): string[] {
 function resolveModelName(
   configuredModel: string,
   installedModels: string[],
-): { resolved: string | null; mode: "exact" | "base_match" | "missing" } {
+): {
+  resolved: string | null;
+  mode: "exact" | "base_match_unique" | "base_match_ambiguous" | "missing";
+  matches: string[];
+} {
   if (installedModels.includes(configuredModel)) {
-    return { resolved: configuredModel, mode: "exact" };
+    return { resolved: configuredModel, mode: "exact", matches: [configuredModel] };
   }
   const prefixMatches = installedModels.filter((name) => name.startsWith(`${configuredModel}:`));
   if (prefixMatches.length > 0) {
-    return { resolved: prefixMatches[0], mode: "base_match" };
+    if (prefixMatches.length === 1) {
+      return { resolved: prefixMatches[0], mode: "base_match_unique", matches: prefixMatches };
+    }
+    return { resolved: prefixMatches[0], mode: "base_match_ambiguous", matches: prefixMatches };
   }
-  return { resolved: null, mode: "missing" };
+  return { resolved: null, mode: "missing", matches: [] };
 }
 
 export async function testEnvironment(
@@ -76,7 +89,8 @@ export async function testEnvironment(
   const baseUrlRaw = asString(config.baseUrl, DEFAULT_OLLAMA_LOCAL_BASE_URL);
   const baseUrl = sanitizeBaseUrl(baseUrlRaw.trim());
   const model = asString(config.model, DEFAULT_OLLAMA_LOCAL_MODEL).trim() || DEFAULT_OLLAMA_LOCAL_MODEL;
-  const timeoutSec = Math.max(1, asNumber(config.timeoutSec, 15));
+  const configuredTimeoutSec = asNumber(config.timeoutSec, 30);
+  const timeoutSec = configuredTimeoutSec > 0 ? Math.max(5, configuredTimeoutSec) : 30;
 
   let parsedBaseUrl: URL | null = null;
   try {
@@ -174,12 +188,19 @@ export async function testEnvironment(
       message: `Configured model not found in Ollama: ${model}`,
       hint: `Run \`ollama list\` and update adapterConfig.model to an installed model name.`,
     });
-  } else if (resolvedModel.mode === "base_match") {
+  } else if (resolvedModel.mode === "base_match_unique") {
     checks.push({
-      code: "ollama_model_base_match",
+      code: "ollama_model_base_match_resolved",
+      level: "info",
+      message: `Configured model "${model}" resolved to installed tag "${resolvedModel.resolved}".`,
+    });
+  } else if (resolvedModel.mode === "base_match_ambiguous") {
+    checks.push({
+      code: "ollama_model_base_match_ambiguous",
       level: "warn",
-      message: `Configured model "${model}" matched installed tag "${resolvedModel.resolved}".`,
-      hint: `Set adapterConfig.model to "${resolvedModel.resolved}" to avoid ambiguity.`,
+      message: `Configured model "${model}" matched multiple installed tags.`,
+      detail: resolvedModel.matches.join(", "),
+      hint: `Set adapterConfig.model to an exact tag (for example "${resolvedModel.resolved}").`,
     });
   } else {
     checks.push({
